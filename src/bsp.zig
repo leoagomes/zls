@@ -180,6 +180,17 @@ pub fn loadBuildConfiguration(
         },
     };
 
+    // Keep draining stdout/stderr until the child closes them. Otherwise the
+    // child can block forever writing to a full stderr pipe while we block in
+    // `child.wait`.
+    multi_reader.fillRemaining(.none) catch |err| switch (err) {
+        error.Canceled => |e| return e,
+        else => |e| {
+            log.err("{t} from {s} in {qf}", .{ e, protocol_name, build_root });
+            return error.AlreadyReported;
+        },
+    };
+
     const term = child.wait(io) catch |err| switch (err) {
         error.Canceled => |e| return e,
         else => |e| {
